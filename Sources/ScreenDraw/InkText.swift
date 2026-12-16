@@ -6,13 +6,35 @@ enum InkText {
     static let inset = NSSize(width: 6, height: 4)
     /// Extra room above the line so Thai vowels and tone marks are not clipped.
     static let extraLeading: CGFloat = 6
+    /// Wide and tall enough that one line is never rejected for height.
+    /// A short container drops the whole line when Thai marks or a fallback
+    /// font make the line fragment taller than the system font's line height.
+    static let containerSize = NSSize(width: 100_000, height: 100_000)
 
     static var font: NSFont {
         NSFont.systemFont(ofSize: fontSize)
     }
 
     static func contentHeight() -> CGFloat {
-        ceil(NSLayoutManager().defaultLineHeight(for: font) + extraLeading)
+        let line = NSLayoutManager().defaultLineHeight(for: font)
+        return ceil(max(line, stackedMarkHeight()) + extraLeading)
+    }
+
+    /// Line fragment for stacked Thai vowels and tone marks (ปี้ ที่ ผู้).
+    private static func stackedMarkHeight() -> CGFloat {
+        let storage = NSTextStorage(attributedString: NSAttributedString(
+            string: "ปี้ที่ผู้",
+            attributes: [.font: font]
+        ))
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: containerSize)
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        let height = layout.usedRect(for: container).height
+        guard height > 0, height < 400 else { return 0 }
+        return height
     }
 
     static func boxHeight() -> CGFloat {
@@ -41,12 +63,10 @@ enum InkText {
         return NSRect(x: x, y: y, width: width, height: height)
     }
 
-    static func containerSize(forBox frame: NSRect) -> NSSize {
-        NSSize(width: 100_000, height: max(1, frame.height - inset.height * 2))
-    }
-
     /// Draws in the canvas, which is not flipped. The text view is flipped, so the
-    /// context is flipped around the top of `frame` and glyphs start at `containerOrigin`.
+    /// CTM is flipped around the top of `frame` and the graphics context is marked
+    /// flipped. `drawGlyphs` reads `isFlipped` for the text matrix; a CTM flip alone
+    /// paints the committed text upside down.
     static func draw(
         _ string: String,
         frame: NSRect,
@@ -62,26 +82,30 @@ enum InkText {
             ]
         ))
         let layout = NSLayoutManager()
-        let container = NSTextContainer(size: containerSize(forBox: frame))
+        let container = NSTextContainer(size: containerSize)
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
         layout.ensureLayout(for: container)
         let range = layout.glyphRange(for: container)
 
-        NSGraphicsContext.saveGraphicsState()
+        guard let saved = NSGraphicsContext.current else { return }
+        let cgContext = saved.cgContext
+        cgContext.saveGState()
+        defer {
+            NSGraphicsContext.current = saved
+            cgContext.restoreGState()
+        }
         NSBezierPath(rect: frame).addClip()
         let shadow = NSShadow()
         shadow.shadowOffset = .zero
         shadow.shadowBlurRadius = 3
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.85)
         shadow.set()
-        let transform = NSAffineTransform()
-        transform.translateX(by: frame.minX, yBy: frame.maxY)
-        transform.scaleX(by: 1, yBy: -1)
-        transform.concat()
+        cgContext.translateBy(x: frame.minX, y: frame.maxY)
+        cgContext.scaleBy(x: 1, y: -1)
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: cgContext, flipped: true)
         layout.drawGlyphs(forGlyphRange: range, at: containerOrigin)
-        NSGraphicsContext.restoreGraphicsState()
     }
 }
 
@@ -92,7 +116,7 @@ final class InkTextBox: NSTextView, NSTextViewDelegate {
     let inkColor: NSColor
 
     init(frame: NSRect, color: NSColor) {
-        let container = NSTextContainer(size: InkText.containerSize(forBox: frame))
+        let container = NSTextContainer(size: InkText.containerSize)
         container.lineFragmentPadding = 0
         container.widthTracksTextView = false
         container.heightTracksTextView = false
@@ -107,7 +131,7 @@ final class InkTextBox: NSTextView, NSTextViewDelegate {
         textContainer?.lineFragmentPadding = 0
         textContainer?.widthTracksTextView = false
         textContainer?.heightTracksTextView = false
-        textContainer?.containerSize = InkText.containerSize(forBox: frame)
+        textContainer?.size = InkText.containerSize
         delegate = self
         let font = InkText.font
         self.font = font
@@ -163,17 +187,26 @@ final class InkTextBox: NSTextView, NSTextViewDelegate {
         return false
     }
 
-    /// Grows toward the right edge so a long line stays visible. Does not shrink.
+    /// Grows toward the right edge, and downward when marks are taller than the
+    /// box, so vowels and tone marks stay inside the clip. Does not shrink.
     private func fitWidth() {
         guard let layout = layoutManager, let container = textContainer, let parent = superview else { return }
+        if container.size != InkText.containerSize {
+            container.size = InkText.containerSize
+        }
         layout.ensureLayout(for: container)
         let used = layout.usedRect(for: container)
-        let needed = ceil(used.width) + InkText.inset.width * 2 + 12
+        let neededWidth = ceil(used.width) + InkText.inset.width * 2 + 12
         let maxWidth = max(1, parent.bounds.maxX - frame.minX - 4)
-        let width = min(max(frame.width, needed), maxWidth)
-        guard abs(width - frame.width) > 0.5 else { return }
-        setFrameSize(NSSize(width: width, height: frame.height))
+        let width = min(max(frame.width, neededWidth), maxWidth)
+        let neededHeight = ceil(used.height) + InkText.inset.height * 2
+        let top = frame.maxY
+        let maxHeight = max(1, top - parent.bounds.minY)
+        let height = min(max(frame.height, neededHeight), maxHeight)
+        guard abs(width - frame.width) > 0.5 || abs(height - frame.height) > 0.5 else { return }
+        setFrame(NSRect(x: frame.minX, y: top - height, width: width, height: height))
         textContainer?.widthTracksTextView = false
-        textContainer?.containerSize = InkText.containerSize(forBox: frame)
+        textContainer?.heightTracksTextView = false
+        textContainer?.size = InkText.containerSize
     }
 }

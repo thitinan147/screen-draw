@@ -176,7 +176,7 @@ final class DrawSession: NSObject, NSMenuDelegate {
                 try service.register()
             }
         } catch {
-            NSLog("ScreenDraw: Open at Login failed")
+            NSLog("%@", "ScreenDraw: Open at Login failed: \(error)" as NSString)
         }
         refreshLoginItem()
     }
