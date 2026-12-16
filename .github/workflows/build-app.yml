@@ -19,6 +19,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ScreenDraw-app
-          path: dist/ScreenDraw.zip
+          path: |
+            dist/ScreenDraw.dmg
+            dist/ScreenDraw.zip
           retention-days: 14
           if-no-files-found: error
