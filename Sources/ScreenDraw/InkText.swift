@@ -204,7 +204,7 @@ final class InkTextBox: NSTextView, NSTextViewDelegate {
         let maxHeight = max(1, top - parent.bounds.minY)
         let height = min(max(frame.height, neededHeight), maxHeight)
         guard abs(width - frame.width) > 0.5 || abs(height - frame.height) > 0.5 else { return }
-        setFrame(NSRect(x: frame.minX, y: top - height, width: width, height: height))
+        frame = NSRect(x: frame.minX, y: top - height, width: width, height: height)
         textContainer?.widthTracksTextView = false
         textContainer?.heightTracksTextView = false
         textContainer?.size = InkText.containerSize
