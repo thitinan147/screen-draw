@@ -1,0 +1,24 @@
+name: build-app
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: bash scripts/make-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenDraw-app
+          path: dist/ScreenDraw.zip
+          retention-days: 14
+          if-no-files-found: error
