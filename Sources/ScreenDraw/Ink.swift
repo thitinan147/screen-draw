@@ -16,6 +16,7 @@ enum DrawTool {
     case freehand
     case arrow
     case rectangle
+    case text
 }
 
 struct InkMark {
@@ -27,6 +28,9 @@ enum InkShape {
     case pen([CGPoint])
     case arrow(from: CGPoint, to: CGPoint)
     case box(CGRect)
+    /// `frame` is the text box in canvas coordinates. `containerOrigin` is the
+    /// text container's origin inside that box (the same point NSTextView used).
+    case text(String, frame: CGRect, containerOrigin: CGPoint)
 
     func bezierPath() -> NSBezierPath {
         switch self {
@@ -36,6 +40,8 @@ enum InkShape {
             return InkPath.arrow(from: from, to: to)
         case .box(let rect):
             return NSBezierPath(rect: rect)
+        case .text:
+            return NSBezierPath()
         }
     }
 }
