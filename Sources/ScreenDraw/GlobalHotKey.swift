@@ -7,6 +7,10 @@ final class GlobalHotKey {
     private var hotKeyRef: EventHotKeyRef?
     private var handlerRef: EventHandlerRef?
 
+    deinit {
+        stop()
+    }
+
     func start() {
         guard handlerRef == nil else { return }
         var spec = EventTypeSpec(
@@ -42,6 +46,9 @@ final class GlobalHotKey {
         )
         if registered != noErr {
             NSLog("ScreenDraw: RegisterEventHotKey failed (\(registered))")
+            // A failed registration does not return a hot key to unregister.
+            hotKeyRef = nil
+            stop()
         }
     }
 

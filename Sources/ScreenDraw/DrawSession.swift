@@ -7,7 +7,6 @@ final class DrawSession: NSObject {
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
     private var screenObserver: NSObjectProtocol?
-    private var appToRestore: NSRunningApplication?
     private var started = false
     private var rebuilding = false
 
@@ -172,12 +171,7 @@ final class DrawSession: NSObject {
     }
 
     private func takeKeys(for panel: OverlayPanel) {
-        let front = NSWorkspace.shared.frontmostApplication
-        if let front, front.processIdentifier != NSRunningApplication.current.processIdentifier {
-            appToRestore = front
-        }
-        // Accessory apps stay inactive after a hotkey unless activation is requested outright.
-        NSApp.activate(ignoringOtherApps: true)
+        // .nonactivatingPanel can become key while the other app stays active.
         focus(panel)
         DispatchQueue.main.async { [weak self, weak panel] in
             guard let self, let panel, self.isDrawing else { return }
@@ -194,17 +188,16 @@ final class DrawSession: NSObject {
     }
 
     private func returnKeys() {
+        // resignKey() only notifies. orderOut is what makes WindowServer drop key,
+        // including when no other app can be activated. Every panel goes out before
+        // any comes back, so key cannot hop onto another one. The pair is one update,
+        // and orderFrontRegardless does not make the panel key, so the ink stays put.
         for panel in panels {
-            panel.resignKey()
-        }
-        let previous = appToRestore
-        appToRestore = nil
-        if let previous, !previous.isTerminated {
-            NSApp.yieldActivation(to: previous)
-            _ = previous.activate(options: [])
+            panel.orderOut(nil)
         }
         for panel in panels {
             panel.orderFrontRegardless()
+            (panel.contentView as? OverlayCanvas)?.needsDisplay = true
         }
     }
 
