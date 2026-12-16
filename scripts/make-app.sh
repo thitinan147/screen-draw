@@ -47,3 +47,10 @@ EOF
 codesign --force --deep -s - dist/ScreenDraw.app
 rm -f dist/ScreenDraw.zip
 ditto -c -k --keepParent dist/ScreenDraw.app dist/ScreenDraw.zip
+
+rm -f dist/ScreenDraw.dmg
+staging="$(mktemp -d)"
+trap 'rm -rf "$staging"' EXIT
+ditto dist/ScreenDraw.app "$staging/ScreenDraw.app"
+ln -s /Applications "$staging/Applications"
+hdiutil create -volname ScreenDraw -srcfolder "$staging" -ov -format UDZO dist/ScreenDraw.dmg

@@ -2,6 +2,24 @@
 
 แอปเมนูบาร์บน macOS สำหรับวาดทับหน้าจอ รอบแรกทำได้เท่านี้: เส้นมือที่เกลาแล้ว (จัดจุดให้ห่างสม่ำเสมอ แล้วลากเส้นโค้งผ่านจุดกึ่งกลาง) ลูกศร และกรอบสี่เหลี่ยม รูปอยู่บน panel โปร่งใสจอละบาน คลิกทะลุได้เมื่อไม่ได้วาด สลับโหมดด้วย ⌃B โดยไม่ต้องขอสิทธิ์ Accessibility
 
+## วิธีติดตั้ง
+
+ใช้บน Mac ที่เป็น macOS 14 ขึ้นไป
+
+1. เปิดหน้า [Releases](https://github.com/thitinan147/screen-draw/releases)
+2. download `ScreenDraw.dmg`
+3. เปิดไฟล์ .dmg
+4. ลาก ScreenDraw ไปที่ Applications
+5. เปิดแอปจาก Applications
+
+แอปยังไม่ได้ sign หรือ notarize กับ Apple ตอนเปิดครั้งแรก Gatekeeper จะเตือน
+
+1. double-click แอปก่อน ถ้ามีหน้าต่างเตือนให้กด Done หรือ Cancel
+2. ไปที่ System Settings > Privacy & Security แล้วเลื่อนลงไปที่ Security
+3. กด Open Anyway ใส่รหัสผ่านเครื่อง แล้วกด Open ปุ่ม Open Anyway ขึ้นประมาณ 1 ชั่วโมงหลังลองเปิด ถ้าไม่เห็นให้ double-click แอปอีกครั้งแล้วกลับมาที่นี่
+
+บน macOS 14 (Sonoma) เปิดครั้งแรกได้อีกทางหนึ่ง โดย Control-click ที่แอปแล้วเลือก Open ตั้งแต่ macOS 15 (Sequoia) Apple ตัดวิธี Control-click นี้ออกแล้ว ต้องใช้ Open Anyway
+
 ## เปิดใน Xcode
 
 ที่รากโปรเจกต์:
