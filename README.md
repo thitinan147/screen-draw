@@ -16,7 +16,7 @@
 
 1. double-click แอปก่อน ถ้ามีหน้าต่างเตือนให้กด Done หรือ Cancel
 2. ไปที่ System Settings > Privacy & Security แล้วเลื่อนลงไปที่ Security
-3. กด Open Anyway ใส่รหัสผ่านเครื่อง แล้วกด Open ปุ่ม Open Anyway ขึ้นประมาณ 1 ชั่วโมงหลังลองเปิด ถ้าไม่เห็นให้ double-click แอปอีกครั้งแล้วกลับมาที่นี่
+3. กด Open Anyway ใส่รหัสผ่านเครื่อง แล้วกด Open ปุ่ม Open Anyway ขึ้นทันทีหลังลองเปิดแอป และกดได้ภายในประมาณ 1 ชั่วโมง ถ้าเลยเวลาแล้วไม่เห็นปุ่ม ให้ double-click แอปอีกครั้งแล้วกลับมาที่นี่
 
 บน macOS 14 (Sonoma) เปิดครั้งแรกได้อีกทางหนึ่ง โดย Control-click ที่แอปแล้วเลือก Open ตั้งแต่ macOS 15 (Sequoia) Apple ตัดวิธี Control-click นี้ออกแล้ว ต้องใช้ Open Anyway
 
@@ -58,4 +58,4 @@ F, A, R, 1–5 และ ⌘Z เป็นปุ่มบนคีย์บอ�
 
 ## หมายเหตุ
 
-ยังไม่ได้ build บน macOS ชุดนี้เขียนบน Linux ที่ไม่มี Swift toolchain จึงยังไม่มีการคอมไพล์หรือรัน AppKit
+CI build แอปบน macOS ทุก PR และทุกครั้งที่ push tag `v*` จะแนบ `ScreenDraw.dmg` เข้า [Releases](https://github.com/thitinan147/screen-draw/releases)
