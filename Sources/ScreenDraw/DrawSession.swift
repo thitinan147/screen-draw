@@ -1,11 +1,13 @@
 import AppKit
+import ServiceManagement
 
-final class DrawSession: NSObject {
+final class DrawSession: NSObject, NSMenuDelegate {
     private let board = InkBoard()
     private let hotkey = GlobalHotKey()
     private var panels: [OverlayPanel] = []
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
+    private var loginItem: NSMenuItem?
     private var screenObserver: NSObjectProtocol?
     private var started = false
     private var rebuilding = false
@@ -55,6 +57,16 @@ final class DrawSession: NSObject {
     func selectColor(_ index: Int) {
         guard InkPalette.colors.indices.contains(index) else { return }
         colorIndex = index
+    }
+
+    var hasOpenText: Bool {
+        panels.contains { ($0.contentView as? OverlayCanvas)?.isEditingText == true }
+    }
+
+    func commitTextEditing() {
+        for panel in panels {
+            (panel.contentView as? OverlayCanvas)?.commitOpenText()
+        }
     }
 
     func add(_ mark: InkMark, on display: CGDirectDisplayID) {
@@ -122,6 +134,14 @@ final class DrawSession: NSObject {
         toggleItem = toggle
         let clearItem = menu.addItem(withTitle: "Clear", action: #selector(clearFromMenu), keyEquivalent: "")
         clearItem.target = self
+        let login = menu.addItem(
+            withTitle: "Open at Login",
+            action: #selector(toggleLoginItem),
+            keyEquivalent: ""
+        )
+        login.target = self
+        loginItem = login
+        menu.delegate = self
         menu.addItem(.separator())
         let quit = menu.addItem(withTitle: "Quit", action: #selector(quitFromMenu), keyEquivalent: "q")
         quit.target = self
@@ -143,11 +163,36 @@ final class DrawSession: NSObject {
         NSApp.terminate(nil)
     }
 
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshLoginItem()
+    }
+
+    @objc private func toggleLoginItem() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled {
+                try service.unregister()
+            } else {
+                try service.register()
+            }
+        } catch {
+            NSLog("%@", "ScreenDraw: Open at Login failed: \(error)" as NSString)
+        }
+        refreshLoginItem()
+    }
+
+    private func refreshLoginItem() {
+        loginItem?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
     private func rebuildPanels() {
         guard !rebuilding else { return }
         rebuilding = true
         defer { rebuilding = false }
         let drawing = isDrawing
+        for panel in panels {
+            (panel.contentView as? OverlayCanvas)?.commitOpenText()
+        }
         for panel in panels {
             panel.orderOut(nil)
             panel.close()
@@ -182,9 +227,9 @@ final class DrawSession: NSObject {
     private func focus(_ panel: OverlayPanel) {
         panel.orderFrontRegardless()
         panel.makeKey()
-        if let canvas = panel.contentView {
-            panel.makeFirstResponder(canvas)
-        }
+        guard let canvas = panel.contentView as? OverlayCanvas else { return }
+        if canvas.isEditingText { return }
+        panel.makeFirstResponder(canvas)
     }
 
     private func returnKeys() {

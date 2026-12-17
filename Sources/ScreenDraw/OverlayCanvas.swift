@@ -6,7 +6,10 @@ final class OverlayCanvas: NSView {
     let displayID: CGDirectDisplayID
     private weak var session: DrawSession?
     private var draft: Draft?
+    private var editor: InkTextBox?
     private var lastHandledTimestamp: TimeInterval = -1
+
+    var isEditingText: Bool { editor != nil }
 
     init(displayID: CGDirectDisplayID, session: DrawSession) {
         self.displayID = displayID
@@ -23,20 +26,39 @@ final class OverlayCanvas: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .crosshair)
+        let cursor: NSCursor = session?.tool == .text ? .iBeam : .crosshair
+        addCursorRect(bounds, cursor: cursor)
     }
 
     func cancelDraft() {
-        guard draft != nil else { return }
+        let hadStroke = draft != nil
         draft = nil
-        needsDisplay = true
+        let hadText = editor != nil
+        discardEditor()
+        if hadStroke || hadText {
+            needsDisplay = true
+        }
+    }
+
+    /// Saves a non-empty box before panels are torn down. Empty text is dropped.
+    func commitOpenText() {
+        commitEditor()
     }
 
     override func mouseDown(with event: NSEvent) {
         guard event.buttonNumber == 0, let session, session.isDrawing else { return }
+        let point = location(of: event)
+        // A click outside an open box only confirms it, on every display.
+        // The next click places a new one, same as Enter then click.
+        if session.hasOpenText {
+            session.commitTextEditing()
+            if session.tool == .text { return }
+        } else if session.tool == .text {
+            beginEditor(at: point)
+            return
+        }
         window?.makeKey()
         window?.makeFirstResponder(self)
-        let point = location(of: event)
         draft = Draft(tool: session.tool, color: session.color, origin: point, points: [point])
         needsDisplay = true
     }
@@ -61,7 +83,11 @@ final class OverlayCanvas: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let session else { return }
         for mark in session.marks(on: displayID) {
-            paint(mark.shape, color: mark.color)
+            if case .text(let string, let frame, let containerOrigin) = mark.shape {
+                InkText.draw(string, frame: frame, containerOrigin: containerOrigin, color: mark.color)
+            } else {
+                paint(mark.shape, color: mark.color)
+            }
         }
         if let draft, let shape = previewShape(for: draft) {
             paint(shape, color: draft.color)
@@ -69,17 +95,23 @@ final class OverlayCanvas: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if editor != nil { return }
         _ = handleKey(event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // While the box is first responder, command keys (⌘Z undo, ⌘A, ⌘V)
+        // belong to it. NSView walks subviews; do not handle them here.
+        if editor != nil {
+            return super.performKeyEquivalent(with: event)
+        }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         guard flags.contains(.command) else { return super.performKeyEquivalent(with: event) }
         return handleKey(event)
     }
 
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard let session, session.isDrawing else { return false }
+        guard editor == nil, let session, session.isDrawing else { return false }
         if event.timestamp == lastHandledTimestamp { return true }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command) {
@@ -99,6 +131,8 @@ final class OverlayCanvas: NSView {
             session.tool = .arrow
         case kVK_ANSI_R:
             session.tool = .rectangle
+        case kVK_ANSI_T:
+            session.tool = .text
         case kVK_ANSI_1:
             session.selectColor(0)
         case kVK_ANSI_2:
@@ -113,6 +147,7 @@ final class OverlayCanvas: NSView {
             return false
         }
         lastHandledTimestamp = event.timestamp
+        window?.invalidateCursorRects(for: self)
         return true
     }
 
@@ -130,6 +165,8 @@ final class OverlayCanvas: NSView {
             } else {
                 draft.points[draft.points.count - 1] = point
             }
+        case .text:
+            return
         }
         self.draft = draft
     }
@@ -149,6 +186,8 @@ final class OverlayCanvas: NSView {
             let rect = InkPath.box(from: draft.origin, to: end)
             guard rect.width >= 2 || rect.height >= 2 else { return }
             session.add(InkMark(shape: .box(rect), color: draft.color), on: displayID)
+        case .text:
+            return
         }
     }
 
@@ -162,6 +201,8 @@ final class OverlayCanvas: NSView {
         case .rectangle:
             guard draft.points.count >= 2, let end = draft.points.last else { return nil }
             return .box(InkPath.box(from: draft.origin, to: end))
+        case .text:
+            return nil
         }
     }
 
@@ -180,6 +221,63 @@ final class OverlayCanvas: NSView {
 
     private func location(of event: NSEvent) -> CGPoint {
         convert(event.locationInWindow, from: nil)
+    }
+
+    private func beginEditor(at point: CGPoint) {
+        guard let session else { return }
+        let color = session.color
+        let box = InkTextBox(frame: InkText.boxFrame(topLeft: point, canvasBounds: bounds), color: color)
+        box.onCommit = { [weak self] in
+            self?.commitEditor()
+        }
+        box.onCancel = { [weak self] in
+            self?.discardEditor()
+        }
+        addSubview(box)
+        editor = box
+        window?.makeKey()
+        if window?.makeFirstResponder(box) != true {
+            NSLog("ScreenDraw: text field did not become first responder")
+        }
+    }
+
+    private func commitEditor() {
+        guard let editor else { return }
+        if editor.hasMarkedText() {
+            editor.unmarkText()
+        }
+        let text = editor.string
+        let frame = editor.frame
+        let containerOrigin = editor.textContainerOrigin
+        let color = editor.inkColor
+        let keep = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        teardown(editor)
+        guard keep else { return }
+        session?.add(
+            InkMark(
+                shape: .text(text, frame: frame, containerOrigin: containerOrigin),
+                color: color
+            ),
+            on: displayID
+        )
+    }
+
+    private func discardEditor() {
+        guard let editor else { return }
+        teardown(editor)
+    }
+
+    private func teardown(_ box: InkTextBox) {
+        box.onCommit = nil
+        box.onCancel = nil
+        box.delegate = nil
+        if window?.firstResponder === box {
+            window?.makeFirstResponder(self)
+        }
+        box.removeFromSuperview()
+        if editor === box {
+            editor = nil
+        }
     }
 }
 
