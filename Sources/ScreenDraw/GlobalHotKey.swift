@@ -38,7 +38,7 @@ final class GlobalHotKey {
         let id = EventHotKeyID(signature: fourCharCode("sdrw"), id: 1)
         let registered = RegisterEventHotKey(
             UInt32(kVK_ANSI_B),
-            UInt32(controlKey),
+            UInt32(controlKey | optionKey),
             id,
             GetApplicationEventTarget(),
             0,
