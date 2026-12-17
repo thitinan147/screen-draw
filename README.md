@@ -4,21 +4,36 @@
 
 ## วิธีติดตั้ง
 
-ใช้บน Mac ที่เป็น macOS 14 ขึ้นไป
+ใช้ได้เฉพาะ Mac และต้องเป็น macOS 14 ขึ้นไป
 
 1. เปิดหน้า [Releases](https://github.com/thitinan147/screen-draw/releases)
 2. download `ScreenDraw.dmg`
 3. เปิดไฟล์ .dmg
 4. ลาก ScreenDraw ไปที่ Applications
-5. เปิดแอปจาก Applications
+5. เปิดแอปครั้งแรก
 
-แอปยังไม่ได้ sign หรือ notarize กับ Apple ตอนเปิดครั้งแรก Gatekeeper จะเตือน
+แอปยังไม่ได้ sign หรือ notarize กับ Apple ตอนเปิดครั้งแรก Gatekeeper จึงเตือน เป็นเรื่องปกติ เลือกทางใดทางหนึ่งด้านล่าง
+
+**ทางที่ 1 — System Settings**
 
 1. double-click แอปก่อน ถ้ามีหน้าต่างเตือนให้กด Done หรือ Cancel
 2. ไปที่ System Settings > Privacy & Security แล้วเลื่อนลงไปที่ Security
-3. กด Open Anyway ใส่รหัสผ่านเครื่อง แล้วกด Open ปุ่ม Open Anyway ขึ้นประมาณ 1 ชั่วโมงหลังลองเปิด ถ้าไม่เห็นให้ double-click แอปอีกครั้งแล้วกลับมาที่นี่
+3. กด Open Anyway
+4. ใส่รหัสผ่านเครื่องหรือใช้ Touch ID แล้วยืนยัน
 
-บน macOS 14 (Sonoma) เปิดครั้งแรกได้อีกทางหนึ่ง โดย Control-click ที่แอปแล้วเลือก Open ตั้งแต่ macOS 15 (Sequoia) Apple ตัดวิธี Control-click นี้ออกแล้ว ต้องใช้ Open Anyway
+ปุ่ม Open Anyway ขึ้นทันทีหลังลองเปิดแอป และกดได้ภายในประมาณ 1 ชั่วโมง ถ้าไม่เห็นปุ่มให้เปิดแอปอีกครั้งแล้วกลับมาดู
+
+**ทางที่ 2 — Terminal**
+
+1. เปิด Terminal แล้วรันคำสั่งนี้
+
+```
+xattr -dr com.apple.quarantine /Applications/ScreenDraw.app
+```
+
+2. จากนั้นเปิดแอปได้ตามปกติ
+
+คำสั่งนี้ลบเครื่องหมาย quarantine ที่ macOS ติดไว้กับไฟล์ที่ download มาจากอินเทอร์เน็ต
 
 ## เปิดใน Xcode
 
@@ -58,4 +73,4 @@ F, A, R, 1–5 และ ⌘Z เป็นปุ่มบนคีย์บอ�
 
 ## หมายเหตุ
 
-ยังไม่ได้ build บน macOS ชุดนี้เขียนบน Linux ที่ไม่มี Swift toolchain จึงยังไม่มีการคอมไพล์หรือรัน AppKit
+CI build แอปบน macOS ทุก PR และทุกครั้งที่ push tag `v*` จะแนบ `ScreenDraw.dmg` เข้า [Releases](https://github.com/thitinan147/screen-draw/releases)
