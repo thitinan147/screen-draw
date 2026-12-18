@@ -5,6 +5,7 @@ import ServiceManagement
 final class DrawSession: NSObject, NSMenuDelegate {
     private let board = InkBoard()
     private let hotkey = GlobalHotKey()
+    private var ipcServer: InkSocketServer?
     private var panels: [OverlayPanel] = []
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
@@ -49,9 +50,12 @@ final class DrawSession: NSObject, NSMenuDelegate {
             self?.toggle()
         }
         hotkey.start()
+        startIPCServer()
     }
 
     func stop() {
+        ipcServer?.stop()
+        ipcServer = nil
         stopFadeTimer()
         hotkey.stop()
         if let screenObserver {
@@ -412,6 +416,138 @@ final class DrawSession: NSObject, NSMenuDelegate {
                 }
             }
         }
+    }
+
+    private func startIPCServer() {
+        let envSocket = ProcessInfo.processInfo.environment["SCREENDRAW_SOCKET"]
+        let socketPath = (envSocket?.isEmpty == false) ? envSocket! : InkSocketPaths.defaultSocketPath
+        let server = InkSocketServer(socketPath: socketPath) { [weak self] request in
+            if Thread.isMainThread {
+                return self?.handleIPCRequest(request)
+                    ?? InkIPCResponse(ok: false, error: "ScreenDraw is shutting down")
+            }
+            return DispatchQueue.main.sync {
+                self?.handleIPCRequest(request)
+                    ?? InkIPCResponse(ok: false, error: "ScreenDraw is shutting down")
+            }
+        }
+        do {
+            try server.start()
+            ipcServer = server
+        } catch {
+            NSLog("%@", "ScreenDraw: IPC server failed to start at \(socketPath): \(error)" as NSString)
+        }
+    }
+
+    private func handleIPCRequest(_ request: InkIPCRequest) -> InkIPCResponse {
+        switch request {
+        case .show(let payload):
+            return applyIPCShow(payload)
+        case .clear(let payload):
+            return applyIPCClear(payload)
+        }
+    }
+
+    private func applyIPCShow(_ payload: InkShowPayload) -> InkIPCResponse {
+        do {
+            for spec in payload.marks {
+                try spec.validate()
+            }
+            if let duration = payload.duration, (!duration.isFinite || duration <= 0) {
+                return InkIPCResponse(ok: false, error: "--duration must be a positive number of seconds")
+            }
+
+            let screens = NSScreen.screens
+            let mainID = CGMainDisplayID()
+            let descriptors = screens.map { screen in
+                let id = screenDisplayID(screen)
+                return DisplayDescriptor(
+                    id: id,
+                    frame: screen.frame,
+                    backingScaleFactor: screen.backingScaleFactor,
+                    isMain: id == mainID
+                )
+            }
+            let activeID = activeDisplayID(from: screens)
+            let targetDisplay = try InkCoordinates.resolveDisplay(
+                selector: payload.display,
+                displays: descriptors,
+                activeDisplayID: activeID
+            )
+
+            var dirtyDisplays = Set<CGDirectDisplayID>([targetDisplay.id])
+            if payload.replace {
+                if let group = payload.group {
+                    let removed = board.removeGroup(group)
+                    dirtyDisplays.formUnion(removed.keys)
+                } else {
+                    board.removeAll()
+                    dirtyDisplays.formUnion(descriptors.map(\.id))
+                }
+            }
+
+            let expiresAt: Date?
+            let fadeDuration: TimeInterval
+            if let duration = payload.duration {
+                expiresAt = Date().addingTimeInterval(duration)
+                fadeDuration = duration > InkFade.fadeDuration
+                    ? InkFade.fadeDuration
+                    : min(0.2, duration * 0.3)
+            } else {
+                expiresAt = nil
+                fadeDuration = InkFade.fadeDuration
+            }
+
+            for spec in payload.marks {
+                let mark = try spec.toInkMark(
+                    display: targetDisplay,
+                    units: payload.units,
+                    group: payload.group,
+                    expiresAt: expiresAt,
+                    fadeDuration: fadeDuration,
+                    nextBadgeNumber: { self.board.nextBadgeNumber() }
+                )
+                board.add(mark, on: targetDisplay.id)
+            }
+
+            for panel in panels {
+                panel.orderFrontRegardless()
+            }
+            for displayID in dirtyDisplays {
+                redraw(displayID)
+            }
+            updateStatusIcon()
+            scheduleFadeTimerIfNeeded()
+            return InkIPCResponse(ok: true, count: payload.marks.count)
+        } catch {
+            return InkIPCResponse(ok: false, error: error.localizedDescription)
+        }
+    }
+
+    private func applyIPCClear(_ payload: InkClearPayload) -> InkIPCResponse {
+        if let group = payload.group {
+            let removed = board.removeGroup(group)
+            let count = removed.values.reduce(0) { $0 + $1.count }
+            for displayID in removed.keys {
+                redraw(displayID)
+            }
+            updateStatusIcon()
+            scheduleFadeTimerIfNeeded()
+            return InkIPCResponse(ok: true, count: count)
+        }
+        clear()
+        return InkIPCResponse(ok: true)
+    }
+
+    private func activeDisplayID(from screens: [NSScreen]) -> CGDirectDisplayID? {
+        let mouse = NSEvent.mouseLocation
+        if let underMouse = screens.first(where: { $0.frame.contains(mouse) }) {
+            return screenDisplayID(underMouse)
+        }
+        if let main = NSScreen.main {
+            return screenDisplayID(main)
+        }
+        return screens.first.map(screenDisplayID)
     }
 }
 

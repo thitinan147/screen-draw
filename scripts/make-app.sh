@@ -27,10 +27,16 @@ else
 fi
 
 BIN="${BIN_DIR}/ScreenDraw"
-rm -rf dist/ScreenDraw.app
+CLI_BIN="${BIN_DIR}/screen-draw"
+rm -rf dist/ScreenDraw.app dist/screen-draw
 mkdir -p dist/ScreenDraw.app/Contents/MacOS
 cp "$BIN" dist/ScreenDraw.app/Contents/MacOS/ScreenDraw
-chmod +x dist/ScreenDraw.app/Contents/MacOS/ScreenDraw
+cp "$CLI_BIN" dist/ScreenDraw.app/Contents/MacOS/screen-draw
+cp "$CLI_BIN" dist/screen-draw
+chmod +x \
+  dist/ScreenDraw.app/Contents/MacOS/ScreenDraw \
+  dist/ScreenDraw.app/Contents/MacOS/screen-draw \
+  dist/screen-draw
 
 cat > dist/ScreenDraw.app/Contents/Info.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -60,6 +66,7 @@ cat > dist/ScreenDraw.app/Contents/Info.plist <<EOF
 EOF
 
 codesign --force --deep -s - dist/ScreenDraw.app
+codesign --force -s - dist/screen-draw
 rm -f dist/ScreenDraw.zip
 ditto -c -k --keepParent dist/ScreenDraw.app dist/ScreenDraw.zip
 
