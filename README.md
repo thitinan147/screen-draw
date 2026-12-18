@@ -1,6 +1,6 @@
 # screen-draw
 
-screen-draw เป็นแอปสำหรับวาดทับหน้าจอ Mac เหมาะกับคนที่ต้องชี้ อธิบาย หรือไฮไลต์สิ่งที่อยู่บนจอ เช่น ผู้นำเสนอ ครู นักพัฒนา และทีมซัพพอร์ต
+screen-draw เป็นแอปสำหรับวาดทับหน้าจอ Mac เหมาะกับคนที่ต้องชี้ อธิบาย หรือไฮไลต์สิ่งที่อยู่บนจอ เช่น ผู้นำเสนอ ครู นักพัฒนา และทีมซัพพอร์ต ออกแบบมาสำหรับทั้งคนวาดเองและ AI agent ที่สั่งผ่านคำสั่ง CLI
 
 ![ตัวอย่างผลลัพธ์จริงจาก screen-draw annotate บนภาพแอปตัวอย่าง: ลูกศร กรอบสี่เหลี่ยม ปากกาเน้นข้อความ ปาดปิดข้อมูลลับ ป้ายตัวเลข 1–3 เส้นมือ และข้อความไทย+อังกฤษบนพื้นหลัง pill](docs/images/annotated-demo.png)
 
@@ -213,7 +213,7 @@ screen-draw ไม่มีไฟล์ config และไม่บันทึ
 
 ## English Overview (v0.2.0)
 
-**screen-draw** is a Mac app for drawing on top of your screen, made for presenters, teachers, developers, and support staff who need to point at, explain, or highlight what is on screen.
+**screen-draw** is a Mac app for drawing on top of your screen, made for presenters, teachers, developers, and support staff who need to point at, explain, or highlight what is on screen. It is built for both humans drawing by hand and AI agents commanding it via CLI.
 
 ![Real output of screen-draw annotate on a sample app mockup: arrow, rectangle, highlighter, solid redact, numbered badges 1–3, freehand, and Thai+English text on the translucent dark pill](docs/images/annotated-demo.png)
 
