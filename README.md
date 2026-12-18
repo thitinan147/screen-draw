@@ -47,8 +47,12 @@ open Package.swift
 
 ## รันด้วยคำสั่ง
 
-```
-swift run
+```bash
+# เปิดแอปเมนูบาร์
+swift run ScreenDraw
+
+# รัน CLI
+swift run screen-draw --help
 ```
 
 ไอคอนขึ้นที่แถบเมนู ไม่มีไอคอน Dock เมนูมี **Toggle Draw**, **Auto-Fade**, **Clear**, **Open at Login** และ **Quit**
@@ -96,6 +100,14 @@ swift run
 
 หลังรัน `./scripts/make-app.sh` จะได้ binary ที่ `dist/screen-draw` และใน bundle ที่ `dist/ScreenDraw.app/Contents/MacOS/screen-draw` (หรือหลังติดตั้งแอปอยู่ที่ `/Applications/ScreenDraw.app/Contents/MacOS/screen-draw`)
 
+ถ้าต้องการเรียกคำสั่ง `screen-draw` จาก Terminal ได้ทุกที่ หลังลากแอปลง Applications แล้วให้สร้าง symlink ครั้งเดียว:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf /Applications/ScreenDraw.app/Contents/MacOS/screen-draw ~/.local/bin/screen-draw
+screen-draw --version
+```
+
 ### 1. วาดทับหน้าจอสด (`show` / `clear`)
 
 สื่อสารกับ `ScreenDraw.app` ผ่าน Local Unix domain socket ที่ `~/Library/Caches/ScreenDraw/ipc.sock` (โฟลเดอร์สิทธิ์ `0700`, ไม่ใช้ `screendraw://` URL scheme)
@@ -130,7 +142,7 @@ Options ของ `show`:
   { "type": "highlighter", "color": "yellow", "size": 3, "points": [[60, 200], [320, 200]] },
   { "type": "redact", "color": "black", "x": 260, "y": 210, "width": 180, "height": 40 },
   { "type": "badge", "color": "red", "number": 1, "x": 470, "y": 110 },
-  { "type": "text", "color": "white", "x": 60, "y": 270, "text": "จุดสำคัญ (ปี้ที่ผู้)" }
+  { "type": "text", "color": "white", "x": 60, "y": 270, "text": "จุดสำคัญ (กดปุ่มนี้)" }
 ]
 ```
 
@@ -158,8 +170,8 @@ screen-draw find screenshot.png "Submit" --json --nth 2
 # รัน unit & integration tests (รองรับเครื่องที่ติดตั้งเฉพาะ Command Line Tools)
 swift test -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks
 
-# Build ScreenDraw.app + screen-draw CLI
-./scripts/make-app.sh
+# Build ScreenDraw.app + screen-draw CLI (ระบุ VERSION ได้ถ้ายังไม่ได้ติด tag)
+VERSION=0.2.0 ./scripts/make-app.sh
 ```
 
 ## หมายเหตุ
