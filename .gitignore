@@ -15,3 +15,6 @@ Package.resolved
 
 # macOS
 .DS_Store
+
+# Distribution artifacts
+dist/

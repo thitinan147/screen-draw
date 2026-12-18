@@ -5,7 +5,7 @@
 	<key>CFBundleExecutable</key>
 	<string>ScreenDraw</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.screen-draw</string>
+	<string>th.jtek.screendraw</string>
 	<key>CFBundleName</key>
 	<string>ScreenDraw</string>
 	<key>CFBundlePackageType</key>

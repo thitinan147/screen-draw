@@ -1,4 +1,5 @@
 import AppKit
+import InkCore
 import ServiceManagement
 
 final class DrawSession: NSObject, NSMenuDelegate {
@@ -7,17 +8,29 @@ final class DrawSession: NSObject, NSMenuDelegate {
     private var panels: [OverlayPanel] = []
     private var statusItem: NSStatusItem?
     private var toggleItem: NSMenuItem?
+    private var autoFadeItem: NSMenuItem?
     private var loginItem: NSMenuItem?
     private var screenObserver: NSObjectProtocol?
+    private var fadeTimer: Timer?
     private var started = false
     private var rebuilding = false
 
     private(set) var isDrawing = false
     var tool: DrawTool = .freehand
     private(set) var colorIndex = 0
+    private(set) var sizeLevel = InkSizeLadder.defaultLevel
+    private(set) var isAutoFadeEnabled = false
 
     var color: NSColor {
         InkPalette.colors[colorIndex]
+    }
+
+    var sizePreset: InkSizePreset {
+        InkSizeLadder.preset(for: sizeLevel)
+    }
+
+    var menuBarStatus: MenuBarStatus {
+        MenuBarStatus.resolve(isDrawing: isDrawing, hasMarks: board.hasMarks)
     }
 
     func start() {
@@ -39,6 +52,7 @@ final class DrawSession: NSObject, NSMenuDelegate {
     }
 
     func stop() {
+        stopFadeTimer()
         hotkey.stop()
         if let screenObserver {
             NotificationCenter.default.removeObserver(screenObserver)
@@ -54,9 +68,30 @@ final class DrawSession: NSObject, NSMenuDelegate {
         board.marks(on: display)
     }
 
+    func nextBadgeNumber() -> Int {
+        board.nextBadgeNumber()
+    }
+
     func selectColor(_ index: Int) {
         guard InkPalette.colors.indices.contains(index) else { return }
         colorIndex = index
+    }
+
+    func setSizeLevel(_ level: Int) {
+        sizeLevel = InkSizeLadder.clamped(level)
+    }
+
+    func increaseSize() {
+        sizeLevel = InkSizeLadder.stepUp(from: sizeLevel)
+    }
+
+    func decreaseSize() {
+        sizeLevel = InkSizeLadder.stepDown(from: sizeLevel)
+    }
+
+    func toggleAutoFade() {
+        isAutoFadeEnabled.toggle()
+        autoFadeItem?.state = isAutoFadeEnabled ? .on : .off
     }
 
     var hasOpenText: Bool {
@@ -70,19 +105,30 @@ final class DrawSession: NSObject, NSMenuDelegate {
     }
 
     func add(_ mark: InkMark, on display: CGDirectDisplayID) {
+        var mark = mark
+        if isAutoFadeEnabled && mark.expiresAt == nil {
+            mark.expiresAt = Date().addingTimeInterval(InkFade.totalDuration)
+            mark.fadeDuration = InkFade.fadeDuration
+        }
         board.add(mark, on: display)
-        redraw(display)
+        invalidateRects([mark.boundingRect], on: display)
+        updateStatusIcon()
+        scheduleFadeTimerIfNeeded()
     }
 
     func undo() {
-        guard let display = board.undo() else { return }
-        redraw(display)
+        guard let removed = board.undoRemoving() else { return }
+        invalidateRects([removed.mark.boundingRect], on: removed.display)
+        updateStatusIcon()
+        scheduleFadeTimerIfNeeded()
     }
 
     func clear() {
         cancelDrafts()
+        stopFadeTimer()
         board.removeAll()
         redraw(nil)
+        updateStatusIcon()
     }
 
     func exitAndClear() {
@@ -112,17 +158,11 @@ final class DrawSession: NSObject, NSMenuDelegate {
             returnKeys()
         }
         toggleItem?.state = on ? .on : .off
+        updateStatusIcon()
     }
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let image = NSImage(systemSymbolName: "pencil.tip", accessibilityDescription: "Screen Draw") {
-            image.isTemplate = true
-            image.size = NSSize(width: 18, height: 18)
-            item.button?.image = image
-        } else {
-            item.button?.title = "Draw"
-        }
         let menu = NSMenu()
         menu.autoenablesItems = false
         let toggle = menu.addItem(
@@ -132,6 +172,14 @@ final class DrawSession: NSObject, NSMenuDelegate {
         )
         toggle.target = self
         toggleItem = toggle
+        let autoFade = menu.addItem(
+            withTitle: "Auto-Fade",
+            action: #selector(toggleAutoFadeFromMenu),
+            keyEquivalent: ""
+        )
+        autoFade.target = self
+        autoFade.state = isAutoFadeEnabled ? .on : .off
+        autoFadeItem = autoFade
         let clearItem = menu.addItem(withTitle: "Clear", action: #selector(clearFromMenu), keyEquivalent: "")
         clearItem.target = self
         let login = menu.addItem(
@@ -147,12 +195,67 @@ final class DrawSession: NSObject, NSMenuDelegate {
         quit.target = self
         item.menu = menu
         statusItem = item
+        updateStatusIcon()
+    }
+
+    private func updateStatusIcon() {
+        guard let button = statusItem?.button else { return }
+        switch menuBarStatus {
+        case .idle:
+            if let image = NSImage(
+                systemSymbolName: "pencil.tip",
+                accessibilityDescription: "Screen Draw — Idle"
+            ) {
+                image.isTemplate = true
+                image.size = NSSize(width: 18, height: 18)
+                button.image = image
+                button.title = ""
+            } else {
+                button.image = nil
+                button.title = "Draw"
+            }
+            button.toolTip = "ScreenDraw — Idle (⌃⌥B to draw)"
+        case .drawing:
+            let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .systemRed]))
+            if let base = NSImage(
+                systemSymbolName: "pencil.circle.fill",
+                accessibilityDescription: "Screen Draw — Drawing"
+            ), let image = base.withSymbolConfiguration(config) {
+                image.isTemplate = false
+                button.image = image
+                button.title = ""
+            } else {
+                button.image = nil
+                button.title = "● Draw"
+            }
+            button.toolTip = "ScreenDraw — Drawing (⌃⌥B click-through, Esc clear)"
+        case .inkVisible:
+            let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.systemOrange]))
+            if let base = NSImage(
+                systemSymbolName: "pencil.circle",
+                accessibilityDescription: "Screen Draw — Click-through with ink"
+            ), let image = base.withSymbolConfiguration(config) {
+                image.isTemplate = false
+                button.image = image
+                button.title = ""
+            } else {
+                button.image = nil
+                button.title = "○ Draw"
+            }
+            button.toolTip = "ScreenDraw — Click-through (ink on screen; ⌃⌥B to resume)"
+        }
     }
 
     @objc private func toggleFromMenu() {
         DispatchQueue.main.async { [weak self] in
             self?.toggle()
         }
+    }
+
+    @objc private func toggleAutoFadeFromMenu() {
+        toggleAutoFade()
     }
 
     @objc private func clearFromMenu() {
@@ -165,6 +268,8 @@ final class DrawSession: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         refreshLoginItem()
+        autoFadeItem?.state = isAutoFadeEnabled ? .on : .off
+        toggleItem?.state = isDrawing ? .on : .off
     }
 
     @objc private func toggleLoginItem() {
@@ -183,6 +288,39 @@ final class DrawSession: NSObject, NSMenuDelegate {
 
     private func refreshLoginItem() {
         loginItem?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    private func scheduleFadeTimerIfNeeded() {
+        stopFadeTimer()
+        guard let delay = board.nextFadeTickDelay(at: Date()) else { return }
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            self?.fadeTick()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fadeTimer = timer
+    }
+
+    private func stopFadeTimer() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+    }
+
+    private func fadeTick() {
+        fadeTimer = nil
+        let now = Date()
+        var dirtyByDisplay = board.fadingDirtyRects(at: now)
+        let removedByDisplay = board.pruneExpired(at: now)
+        for (display, removedMarks) in removedByDisplay {
+            let rects = removedMarks.map(\.boundingRect)
+            dirtyByDisplay[display, default: []].append(contentsOf: rects)
+        }
+        for (display, rects) in dirtyByDisplay {
+            invalidateRects(rects, on: display)
+        }
+        if !removedByDisplay.isEmpty {
+            updateStatusIcon()
+        }
+        scheduleFadeTimerIfNeeded()
     }
 
     private func rebuildPanels() {
@@ -257,6 +395,21 @@ final class DrawSession: NSObject, NSMenuDelegate {
             guard let canvas = panel.contentView as? OverlayCanvas else { continue }
             if display == nil || canvas.displayID == display {
                 canvas.needsDisplay = true
+            }
+        }
+    }
+
+    private func invalidateRects(_ rects: [CGRect], on display: CGDirectDisplayID) {
+        guard !rects.isEmpty else { return }
+        for panel in panels {
+            guard let canvas = panel.contentView as? OverlayCanvas, canvas.displayID == display else {
+                continue
+            }
+            for rect in rects {
+                let clipped = rect.intersection(canvas.bounds)
+                if !clipped.isNull, !clipped.isEmpty {
+                    canvas.setNeedsDisplay(clipped)
+                }
             }
         }
     }
