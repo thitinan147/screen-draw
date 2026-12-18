@@ -98,6 +98,51 @@ public enum InkText {
         return NSRect(x: x, y: y, width: width, height: height)
     }
 
+    public static func fittedFrame(
+        for string: String,
+        topLeft: CGPoint,
+        canvasBounds: CGRect,
+        fontSize: CGFloat = defaultFontSize,
+        maxWidth: CGFloat? = nil
+    ) -> NSRect {
+        let storage = NSTextStorage(attributedString: NSAttributedString(
+            string: string,
+            attributes: [.font: font(for: fontSize)]
+        ))
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: containerSize)
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        let used = layout.usedRect(for: container)
+
+        let right = canvasBounds.maxX - 4
+        let left = canvasBounds.minX
+        let availableTotal = max(1, right - left)
+        let neededWidth = ceil(used.width) + inset.width * 2 + 4
+        let cappedWidth = maxWidth.map { min(neededWidth, max(1, $0)) } ?? neededWidth
+        var width = min(max(inset.width * 2 + 8, cappedWidth), availableTotal)
+        var x = topLeft.x
+        if right - x < width {
+            x = max(left, right - width)
+        }
+        width = min(width, max(1, right - x))
+
+        let baseHeight = boxHeight(for: fontSize)
+        let neededHeight = max(baseHeight, ceil(used.height) + inset.height * 2)
+        let height = min(neededHeight, max(1, canvasBounds.height))
+        var y = topLeft.y - height
+        if y < canvasBounds.minY {
+            y = canvasBounds.minY
+        }
+        let maxYOrigin = canvasBounds.maxY - height
+        if y > maxYOrigin {
+            y = max(canvasBounds.minY, maxYOrigin)
+        }
+        return NSRect(x: x, y: y, width: width, height: height)
+    }
+
     /// Computes the tight pill rect around rendered glyphs in canvas coordinates.
     public static func pillRect(
         usedRect: NSRect,

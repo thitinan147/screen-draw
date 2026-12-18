@@ -40,6 +40,7 @@ let package = Package(
     products: [
         .library(name: "InkCore", targets: ["InkCore"]),
         .executable(name: "ScreenDraw", targets: ["ScreenDraw"]),
+        .executable(name: "screen-draw", targets: ["screen-draw"]),
     ],
     targets: [
         .target(
@@ -57,6 +58,10 @@ let package = Package(
                     "-Xlinker", infoPlist
                 ])
             ]
+        ),
+        .executableTarget(
+            name: "screen-draw",
+            dependencies: ["InkCore"]
         ),
         .testTarget(
             name: "InkCoreTests",

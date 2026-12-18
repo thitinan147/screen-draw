@@ -88,6 +88,80 @@ swift run
 
 คีย์ลัดเครื่องมือ สี และขนาดทั้งหมดอ้างอิงจากตำแหน่งปุ่มบนคีย์บอร์ดกายภาพ (physical keyCode) จึงใช้งานได้ทันทีแม้เปิดแป้นพิมพ์ภาษาไทยอยู่ และขณะกำลังพิมพ์ข้อความ ปุ่มตัวอักษรและตัวเลข 1–6 พิมพ์ได้ตามปกติไม่ชนคีย์ลัด
 
+> **หมายเหตุด้านสิทธิ์ (Permission-Free):** `⌘Z` (Undo) และ `Esc` (ล้างและออก) ทำงานภายในโหมดวาด (`⌃⌥B`) โดย **ไม่ต้องขอ macOS Accessibility permission** และทั้งแอปและ CLI **ไม่ขอสิทธิ์ Screen Recording** (ไม่มีคำสั่งจับภาพหน้าจอในตัว และไม่มีคำสั่ง `doctor`)
+
+## การใช้งาน CLI (`screen-draw`)
+
+โปรเจกต์มี CLI binary ชื่อ `screen-draw` แชร์ core เดียวกับ `ScreenDraw.app` สำหรับสั่งวาดทับหน้าจอสดผ่าน Local Unix Domain Socket, วาด annotation ลงไฟล์ PNG แบบ headless และค้นหาตำแหน่งข้อความด้วย Apple Vision OCR
+
+หลังรัน `./scripts/make-app.sh` จะได้ binary ที่ `dist/screen-draw` และใน bundle ที่ `dist/ScreenDraw.app/Contents/MacOS/screen-draw` (หรือหลังติดตั้งแอปอยู่ที่ `/Applications/ScreenDraw.app/Contents/MacOS/screen-draw`)
+
+### 1. วาดทับหน้าจอสด (`show` / `clear`)
+
+สื่อสารกับ `ScreenDraw.app` ผ่าน Local Unix domain socket ที่ `~/Library/Caches/ScreenDraw/ipc.sock` (โฟลเดอร์สิทธิ์ `0700`, ไม่ใช้ `screendraw://` URL scheme)
+
+```bash
+# ส่ง JSON batch ของ marks จากไฟล์หรือ stdin
+screen-draw show marks.json --display main --units pt --duration 5 --launch
+
+# แทนที่กลุ่มเดิม หรือแปลงพิกัดจาก pixel บนจอ Retina 2x อัตโนมัติ
+cat marks.json | screen-draw show --group guide --replace --display active --units px
+
+# ล้างเฉพาะกลุ่ม หรือล้างทั้งหมด
+screen-draw clear --group guide
+screen-draw clear
+```
+
+Options ของ `show`:
+- `--replace` — ล้าง mark เดิมก่อนแสดงชุดใหม่ (หรือล้างเฉพาะ `--group` เมื่อใช้คู่กัน)
+- `--group <name>` — จัดกลุ่ม mark เพื่อลบหรือแทนที่เฉพาะกลุ่มได้
+- `--display <index|main|active>` — เลือกจอเป้าหมายสำหรับ multi-monitor (ค่าเริ่มต้น `main`)
+- `--units pt|px` — หน่วยพิกัด (ค่าเริ่มต้น `pt`; เมื่อใช้ `px` จะแปลงแบบ Retina-aware ตาม `backingScaleFactor` ของจอนั้น)
+- `--duration <seconds>` — ตั้งเวลาหายอัตโนมัติ (auto-expire)
+- `--launch` — เปิด `ScreenDraw.app` อัตโนมัติและรอ socket พร้อมหากยังไม่รัน
+
+ตัวอย่าง JSON batch (รองรับทั้ง 7 แบบ: `freehand`, `arrow`, `rect`, `text`, `highlighter`, `redact`, `badge` โดยใช้พิกัด top-left):
+
+```json
+[
+  { "type": "freehand", "color": "red", "size": 2, "points": [[40, 40], [120, 70], [200, 50]] },
+  { "type": "arrow", "color": "blue", "from": [60, 120], "to": [240, 120] },
+  { "type": "rect", "color": "green", "x": 260, "y": 80, "width": 180, "height": 90 },
+  { "type": "highlighter", "color": "yellow", "size": 3, "points": [[60, 200], [320, 200]] },
+  { "type": "redact", "color": "black", "x": 260, "y": 210, "width": 180, "height": 40 },
+  { "type": "badge", "color": "red", "number": 1, "x": 470, "y": 110 },
+  { "type": "text", "color": "white", "x": 60, "y": 270, "text": "จุดสำคัญ (ปี้ที่ผู้)" }
+]
+```
+
+### 2. วาดลงไฟล์ PNG แบบ Headless (`annotate`)
+
+วาด JSON batch ชุดเดียวกันลงบน `<input.png>` ด้วย CoreGraphics/CoreText โดยไม่ต้องเปิดหน้าต่าง GUI และเขียนเป็นไฟล์ใหม่ที่ `<output.png>` เสมอ (ปฏิเสธการเขียนทับ `<input.png>`)
+
+```bash
+screen-draw annotate input.png -o output.png marks.json
+cat marks.json | screen-draw annotate input.png -o output.png
+```
+
+### 3. ค้นหาตำแหน่งข้อความในรูปด้วย Apple Vision OCR (`find`)
+
+รองรับภาษาไทยและอังกฤษอัตโนมัติ (`automaticallyDetectsLanguage = true`) คืน word/substring bounding box ในพิกัด pixel แบบ top-left (`{x, y, width, height}`)
+
+```bash
+screen-draw find screenshot.png "ตั้งค่า" --json
+screen-draw find screenshot.png "Submit" --json --nth 2
+```
+
+### การรัน Tests และ Build
+
+```bash
+# รัน unit & integration tests (รองรับเครื่องที่ติดตั้งเฉพาะ Command Line Tools)
+swift test -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks
+
+# Build ScreenDraw.app + screen-draw CLI
+./scripts/make-app.sh
+```
+
 ## หมายเหตุ
 
 CI build แอปบน macOS ทุก PR และทุกครั้งที่ push tag `v*` จะแนบ `ScreenDraw.dmg` เข้า [Releases](https://github.com/thitinan147/screen-draw/releases)
