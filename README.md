@@ -2,6 +2,8 @@
 
 แอปเมนูบาร์บน macOS สำหรับวาดทับหน้าจอ เบา ใช้งานง่าย ไม่ขอสิทธิ์ Screen Recording และไม่ขอสิทธิ์ Accessibility วาดอยู่บน panel โปร่งใสจอละบาน รองรับเส้นมือที่เกลาแล้ว ปากกาเน้นข้อความ ลูกศร กรอบสี่เหลี่ยม ปาดปิดข้อมูลลับ ป้ายตัวเลขเรียงลำดับ และข้อความพร้อมพื้นหลัง pill คมชัด (รองรับภาษาไทยเต็มรูปแบบ)
 
+![ตัวอย่างผลลัพธ์จริงจาก screen-draw annotate บนภาพแอปตัวอย่าง: ลูกศร กรอบสี่เหลี่ยม ปากกาเน้นข้อความ ปาดปิดข้อมูลลับ ป้ายตัวเลข 1–3 เส้นมือ และข้อความไทย+อังกฤษบนพื้นหลัง pill](docs/images/annotated-demo.png)
+
 > **หลักการออกแบบ (คนวาดกับ AI ใช้ผืนผ้าใบเดียวกัน):** ไม่ว่าคุณจะวาดเองหรือสั่งให้ AI วาดผ่าน CLI `screen-draw` ทั้งคู่ใช้เครื่องมือ ชุดสี สไตล์เส้น (`InkCore`) และผืนผ้าใบสดผืนเดียวกัน เส้นที่ AI วาดจึงกด `⌘Z` ย้อน วาดเติม ปล่อยคลิกทะลุ หรือล้างทิ้งด้วย `Esc` ได้เหมือนที่คุณวาดเองทุกอย่าง
 
 ## วิธีติดตั้ง
@@ -166,6 +168,10 @@ screen-draw find screenshot.png "ตั้งค่า" --json
 screen-draw find screenshot.png "Submit" --json --nth 2
 ```
 
+ภาพด้านล่างคือผลลัพธ์จริงจาก Terminal ของ `screen-draw 0.2.0` (แสดง `--version`, `annotate --help`, การ annotate ไฟล์ตัวอย่าง และ JSON ที่ `find` คืนมาจาก Apple Vision OCR):
+
+![ผลลัพธ์จริงของ screen-draw CLI: --version, annotate --help, annotate และ find --json](docs/images/cli-demo.png)
+
 ### การรัน Tests และ Build
 
 ```bash
@@ -186,6 +192,8 @@ CI build แอปบน macOS ทุก PR และทุกครั้งท
 
 **screen-draw** is a lightweight, permission-free macOS menu bar app (`ScreenDraw.app`) and companion CLI (`screen-draw`) for drawing live on screen, annotating PNGs headlessly, and locating Thai/English text with Apple Vision OCR.
 
+![Real output of screen-draw annotate on a sample app mockup: arrow, rectangle, highlighter, solid redact, numbered badges 1–3, freehand, and Thai+English text on the translucent dark pill](docs/images/annotated-demo.png)
+
 - **Same canvas for humans and AI:** `ScreenDraw.app` and `screen-draw` share the same `InkCore` rendering engine, tools, colors, and live overlay canvas. Anything an agent draws via CLI can be undone (`⌘Z`), edited, left click-through (`⌃⌥B`), or cleared (`Esc`) just like your own strokes.
 - **100% permission-free:** Neither the app nor the CLI requests macOS **Screen Recording** or **Accessibility** permissions (no built-in screen capture or `doctor` command).
 - **Install & Open (macOS 14+):** Download `ScreenDraw.dmg` from [Releases](https://github.com/thitinan147/screen-draw/releases), drag `ScreenDraw` to `/Applications`, and launch it (menu bar icon only, no Dock icon). Press `⌃⌥B` to toggle draw/click-through mode. Because releases are ad-hoc signed, first-time downloads from GitHub require **System Settings → Privacy & Security → Open Anyway** (or `xattr -dr com.apple.quarantine /Applications/ScreenDraw.app`). Local builds do not need Open Anyway.
@@ -195,3 +203,7 @@ CI build แอปบน macOS ทุก PR และทุกครั้งท
   - `screen-draw clear [--group <name>]`
   - `screen-draw annotate input.png -o output.png marks.json` (writes a new file only)
   - `screen-draw find screenshot.png "Submit" --json [--nth 2]` (Apple Vision OCR, top-left pixel coordinates)
+
+  Real CLI session output (`screen-draw 0.2.0`):
+
+  ![Real screen-draw CLI output: --version, annotate --help, annotate, and find --json](docs/images/cli-demo.png)
