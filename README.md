@@ -67,7 +67,7 @@ screen-draw เป็นแอปสำหรับวาดทับหน้�
 | 1–6 | โหมดวาด | เลือกสี: 1 แดง, 2 เหลือง, 3 เขียว, 4 น้ำเงิน, 5 ขาว, 6 ดำ |
 | ⌘1–⌘6 | โหมดวาด / ขณะพิมพ์ข้อความ | เปลี่ยนสีได้ทันทีแม้กำลังพิมพ์ข้อความอยู่ |
 | [ / ] | โหมดวาด | ลด / เพิ่มขนาด (ความหนาเส้น, ไฮไลต์, หัวลูกศร, ฟอนต์, ขนาดป้ายตัวเลข) |
-| ⌘[ / ⌘] | โหมดวาด / ขณะพิมพ์ข้อความ | ลด / เพิ่มขนาดตัวอักษรสดๆ ขณะพิมพ์ข้อความ |
+| ⌘[ / ⌘] | โหมดวาด / ขณะพิมพ์ข้อความ | ลด / เพิ่มขนาดของทุกเครื่องมือในโหมดวาด และลด / เพิ่มขนาดตัวอักษรสดๆ ขณะพิมพ์ข้อความ |
 | ⌘Z | โหมดวาด | ย้อนรูปทีละรูป |
 | ⌘F | โหมดวาด | เปิด/ปิด Auto-Fade (ค่าเริ่มต้นปิด; เส้นที่วาดใหม่จะค้าง ~2.5 วินาทีแล้วค่อยๆ จางใน ~0.5 วินาที) |
 
@@ -230,7 +230,7 @@ You can draw yourself, or ask an AI to draw through the `screen-draw` command-li
 - Press `⌃⌥B` to start drawing, and press it again to switch to click-through **without removing your strokes**, so you can scroll a page or slide and then draw again.
 - Press `Esc` while drawing to clear everything and leave draw mode.
 - The menu bar icon shows three states: idle / click-through (normal pencil), drawing (solid red circle), and click-through with strokes still on screen (hollow orange circle). The menu has Toggle Draw, Auto-Fade, Clear, Open at Login, and Quit.
-- Tools while drawing: Freehand (`F`), Highlighter (`H`), Arrow (`A`), Rectangle (`R`), Solid Redact (`X`), Numbered Badges (`N`), Text with a translucent dark pill (`T`).
+- Tools while drawing: Freehand (`F`), Highlighter (`H`), Arrow (`A`), Rectangle (`R`), Solid Redact (`X`), Numbered Badges (`N`), Text with a translucent pill (`T`).
 - Colors `1–6` (live `⌘1–⌘6` while typing text), size `[`/`]` (live `⌘[`/`⌘]`), Undo `⌘Z`, Auto-Fade `⌘F`.
 - Tool, color, and size shortcuts follow physical key positions, so they work on Thai keyboard layouts too. See the Thai shortcut table above for the full list.
 
